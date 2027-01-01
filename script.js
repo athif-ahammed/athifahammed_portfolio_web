@@ -1,22 +1,39 @@
-// Mobile nav toggle
+// Mobile nav toggle (CSS-driven; desktop untouched)
 const navToggle = document.getElementById('navToggle');
 const mainNav = document.getElementById('main-nav');
-if (navToggle) {
-  navToggle.addEventListener('click', () => {
-    mainNav.classList.toggle('open');
-    if (mainNav.classList.contains('open')) {
-      mainNav.style.display = 'flex';
-      mainNav.style.flexDirection = 'column';
-      mainNav.style.position = 'absolute';
-      mainNav.style.top = '84px';
-      mainNav.style.left = '0';
-      mainNav.style.right = '0';
-      mainNav.style.background = '#f0f6f6';
-      mainNav.style.padding = '20px 24px';
-      mainNav.style.borderBottom = '1px solid rgba(2,25,26,.1)';
-      mainNav.style.gap = '6px';
-    } else {
-      mainNav.style.display = 'none';
+if (navToggle && mainNav) {
+  const closeNav = () => {
+    mainNav.classList.remove('open');
+    navToggle.classList.remove('is-open');
+    navToggle.setAttribute('aria-expanded', 'false');
+  };
+
+  navToggle.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const isOpen = mainNav.classList.toggle('open');
+    navToggle.classList.toggle('is-open', isOpen);
+    navToggle.setAttribute('aria-expanded', String(isOpen));
+  });
+
+  mainNav.querySelectorAll('a').forEach((link) => {
+    link.addEventListener('click', closeNav);
+  });
+
+  document.addEventListener('click', (e) => {
+    if (mainNav.classList.contains('open') && !mainNav.contains(e.target) && !navToggle.contains(e.target)) {
+      closeNav();
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && mainNav.classList.contains('open')) {
+      closeNav();
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    if (window.innerWidth > 980 && mainNav.classList.contains('open')) {
+      closeNav();
     }
   });
 }
@@ -142,7 +159,7 @@ if (lightboxModal) {
         lightboxIframe.src = mediaUrl;
       } else if (mediaType === 'pdf') {
         lightboxIframe.style.display = 'block';
-        lightboxIframe.src = mediaUrl + "#toolbar=0&navpanes=0";
+        lightboxIframe.src = mediaUrl + "#toolbar=0&navpanes=0&view=FitH";
       } else {
         lightboxImg.style.display = 'block';
         lightboxImg.src = mediaUrl;
@@ -173,6 +190,38 @@ if (lightboxModal) {
     if (e.key === 'Escape' && lightboxModal.classList.contains('is-active')) closeModal();
   });
 }
+
+// Sync Featured Projects PDF URLs on index.html with Sanity CDN (matches portfolio.html behavior)
+document.addEventListener('DOMContentLoaded', async () => {
+  const featuredPdfCards = document.querySelectorAll('#featured-projects .project-card[data-media-type="pdf"]');
+  if (featuredPdfCards.length === 0) return;
+
+  try {
+    const query = encodeURIComponent('*[_type == "portfolio" && mediaType == "pdf"]{title, clientName, mediaUrl, "pdfUrl": pdfFile.asset->url}');
+    const res = await fetch(`https://xn2562m4.api.sanity.io/v2022-03-07/data/query/production?query=${query}`);
+    if (!res.ok) return;
+    const { result } = await res.json();
+    if (!result || result.length === 0) return;
+
+    featuredPdfCards.forEach(card => {
+      const cardTitle = (card.querySelector('.project-title')?.textContent || '').trim().toLowerCase();
+      const cardClient = (card.querySelector('h6')?.textContent || '').trim().toLowerCase();
+
+      const match = result.find(p => {
+        const pTitle = (p.title || '').trim().toLowerCase();
+        const pClient = (p.clientName || '').trim().toLowerCase();
+        return pTitle === cardTitle && (!cardClient || !pClient || pClient === cardClient);
+      }) || result.find(p => (p.title || '').trim().toLowerCase() === cardTitle);
+
+      const sanityPdf = match && (match.pdfUrl || match.mediaUrl);
+      if (sanityPdf) {
+        card.setAttribute('data-media-url', sanityPdf);
+      }
+    });
+  } catch (e) {
+    // Keep local assets/*.pdf fallback if offline
+  }
+});
 
 // ==========================================
 // Motion Graphics Tab Filtering Logic
@@ -308,21 +357,48 @@ const introPlayBtn = document.getElementById('introPlayBtn');
 const videoWrapper = document.querySelector('.intro-video-wrapper');
 
 if (introVideo && introPlayBtn) {
-  const togglePlay = (e) => {
-    e.preventDefault();
-    if (introVideo.paused) {
-      introVideo.play();
-      introVideo.setAttribute('controls', 'controls'); // Play hole controls chole ashbe
-      videoWrapper.classList.add('is-playing');
-    } else {
-      introVideo.pause();
-      introVideo.removeAttribute('controls'); // Pause thakle controls hove jabe
-      videoWrapper.classList.remove('is-playing');
+  const loadAndPlay = () => {
+    if (!introVideo.src && introVideo.dataset.src) {
+      introVideo.src = introVideo.dataset.src;
+      introVideo.load();
+    }
+    introVideo.setAttribute('controls', 'controls');
+    introVideo.setAttribute('controlsList', 'nodownload noplaybackrate');
+    const playPromise = introVideo.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(() => {});
     }
   };
 
-  // Ekhon video wrapper-er je kono jaygay click korlei kaj korbe
-  videoWrapper.addEventListener('click', togglePlay);
+  introPlayBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    loadAndPlay();
+  });
+
+  introVideo.addEventListener('click', (e) => {
+    if (introVideo.paused && !introVideo.hasAttribute('controls')) {
+      e.preventDefault();
+      loadAndPlay();
+    }
+  });
+
+  introVideo.addEventListener('play', () => {
+    introVideo.setAttribute('controls', 'controls');
+    videoWrapper.classList.add('is-playing');
+  });
+
+  introVideo.addEventListener('pause', () => {
+    if (introVideo.currentTime === 0 || introVideo.ended) {
+      introVideo.removeAttribute('controls');
+      videoWrapper.classList.remove('is-playing');
+    }
+  });
+
+  introVideo.addEventListener('ended', () => {
+    introVideo.removeAttribute('controls');
+    videoWrapper.classList.remove('is-playing');
+  });
 
   // Auto pause on scroll (No auto resume)
   const videoIo = new IntersectionObserver((entries) => {
@@ -526,3 +602,41 @@ if (contactModal && openContactBtn) {
   });
   
 }
+
+// ==========================================
+// Clients Interactive Spotlight & Live Readout
+// ==========================================
+(function initClientsSpotlight() {
+  const grid = document.getElementById('clientsGrid');
+  const label = document.getElementById('clientLiveLabel');
+  if (!grid) return;
+
+  const defaultText = label ? label.textContent : '';
+  const tiles = grid.querySelectorAll('.client-tile');
+
+  tiles.forEach((tile) => {
+    tile.addEventListener('mousemove', (e) => {
+      const rect = tile.getBoundingClientRect();
+      tile.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+      tile.style.setProperty('--my', `${e.clientY - rect.top}px`);
+    });
+
+    const showPartner = () => {
+      if (!label) return;
+      const brand = tile.dataset.brand || '';
+      label.innerHTML = '';
+      const strong = document.createElement('strong');
+      strong.textContent = brand;
+      label.append(strong);
+    };
+
+    const resetPartner = () => {
+      if (label) label.textContent = defaultText;
+    };
+
+    tile.addEventListener('mouseenter', showPartner);
+    tile.addEventListener('focus', showPartner);
+    tile.addEventListener('mouseleave', resetPartner);
+    tile.addEventListener('blur', resetPartner);
+  });
+})();

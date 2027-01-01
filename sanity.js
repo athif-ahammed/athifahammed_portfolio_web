@@ -133,8 +133,7 @@ function attachDynamicLightbox() {
                     lightboxVideo.play(); 
                 } else if (mediaType === 'pdf') {
                     lightboxIframe.style.display = 'block';
-                    // 🌟 Zoom Fix: #view=FitH দিয়ে স্ক্রিনের সাথে ফিট করা হলো এবং জুম কন্ট্রোল অন রাখা হলো
-                    lightboxIframe.src = mediaUrl + "#view=FitH";
+                    lightboxIframe.src = mediaUrl + "#toolbar=0&navpanes=0&view=FitH";
                 } else {
                     lightboxImg.style.display = 'block';
                     lightboxImg.src = mediaUrl;

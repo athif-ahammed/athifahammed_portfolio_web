@@ -33,7 +33,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 <section class="section" ${bgStyle}>
                   <div class="container reveal active" style="opacity: 1; transform: none;">
                     <div class="section-header-center">
-                      <h2 class="section-title small">${serviceName}</h2>
+                      <span class="pricing-cat-eyebrow">PACKAGES</span>
+                      <h2 class="section-title">${serviceName}</h2>
                     </div>
                     <div class="pricing-grid">
                 `;
